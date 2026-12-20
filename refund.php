@@ -19,18 +19,18 @@ class WC_Gateway_Free_Charge_Refund
     {
         $request = array(
               'txnId' => $order->get_transaction_id(),
-              'refundMerchantTxnId' => 'Refund_' . $order->id,
+              'refundMerchantTxnId' => 'Refund_' . $order->get_id(),
               'merchantId' => self::$merchantId,
               'refundAmount' => $amount,
            );
 
-        $checksum = arlnwfChecksum::arlnwfJsonChecksum(json_decode(json_encode($request), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), self::$secertkey);
+        $checksum = arlnwfChecksum::arlnwfJsonChecksum($request, self::$secertkey);
 
         $request['checksum'] = $checksum;
 
         WC_Gateway_Free_Charge::log($request);
 
-        return apply_filters('woocommerce_paypal_refund_request', $request, $order, $amount);
+        return apply_filters('arlnwf_freecharge_refund_request', $request, $order, $amount);
     }
 
     /**
@@ -52,11 +52,12 @@ class WC_Gateway_Free_Charge_Refund
         $response = wp_safe_remote_post(
             $refundurl,
             array(
-        'method' => 'POST',
-        'headers' => array('content-type' => 'application/json'),
-        'body' => json_encode(self::get_request($order, $amount)),
-        'user-agent' => 'WooCommerce',
-     )
+                'method'     => 'POST',
+                'timeout'    => 30,
+                'headers'    => array('content-type' => 'application/json'),
+                'body'       => wp_json_encode(self::get_request($order, $amount)),
+                'user-agent' => 'WooCommerce',
+            )
         );
 
         if (is_wp_error($response)) {
@@ -64,7 +65,7 @@ class WC_Gateway_Free_Charge_Refund
         }
 
         if (empty($response['body'])) {
-            return new WP_Error('paypal-refunds', 'Empty Response');
+            return new WP_Error('freecharge-refunds', 'Empty Response');
         }
 
         $response_array = json_decode($response['body'], 1);
